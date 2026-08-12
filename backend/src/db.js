@@ -20,9 +20,18 @@ import { config } from "./config.js";
 // way to JSON — an assignment dated the 1st arrives at the browser as the 31st.
 pg.types.setTypeParser(1082, (value) => value);
 
+/**
+ * A long-running server multiplexes many requests over one pool, so 10 is a
+ * reasonable ceiling. Serverless inverts that: each function instance gets its
+ * own pool while handling a single request at a time, so a pool of 10 per
+ * instance multiplies across instances and exhausts the database's connection
+ * limit under load. One connection each is what that shape wants.
+ */
+const poolSize = Number(process.env.PG_POOL_MAX || (process.env.VERCEL ? 1 : 10));
+
 export const pool = new pg.Pool({
   ...config.db,
-  max: 10,
+  max: poolSize,
   idleTimeoutMillis: 30_000,
 });
 

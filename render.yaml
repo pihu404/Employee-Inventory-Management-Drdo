@@ -1,0 +1,53 @@
+# Render deployment blueprint.
+#
+# One web service: Express serves the API and the built React app from the same
+# origin, exactly as it does locally. That sameness is deliberate — the session
+# is a SameSite=Lax cookie, so splitting the frontend onto a second domain would
+# mean relaxing it to SameSite=None and adding CORS. Keeping one origin avoids
+# both.
+#
+# The database is Neon, reached through DATABASE_URL. See DEPLOY.md for the
+# one-time setup: creating the eims_app role and loading the schema.
+#
+# Deploy: Render Dashboard -> New -> Blueprint -> pick this repository.
+
+services:
+  - type: web
+    name: eims
+    runtime: node
+    plan: free
+    region: singapore
+
+    # The frontend is built first so that frontend/dist exists by the time the
+    # server starts; server.js serves it only if that directory is present.
+    buildCommand: npm ci --prefix frontend && npm run build --prefix frontend && npm ci --prefix backend
+
+    startCommand: node backend/src/server.js
+
+    # Reports the database connection too, so a deploy fails visibly rather
+    # than serving a login page that can't authenticate anyone.
+    healthCheckPath: /api/health
+
+    envVars:
+      - key: NODE_VERSION
+        value: "22"
+
+      # Makes the session cookie Secure. Render terminates TLS, so this is safe
+      # here and must NOT be set for a plain-HTTP intranet deployment.
+      - key: NODE_ENV
+        value: production
+
+      # The Neon pooled connection string for the eims_app role — NOT the
+      # owner role. Set in the dashboard; never commit it.
+      - key: DATABASE_URL
+        sync: false
+
+      - key: JWT_SECRET
+        generateValue: true
+
+      - key: SESSION_HOURS
+        value: "12"
+
+      # Only affects accounts created from the app's Reset Password action.
+      - key: DEFAULT_PASSWORD
+        sync: false

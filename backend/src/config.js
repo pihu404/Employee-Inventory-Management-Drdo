@@ -7,6 +7,8 @@
 
 import "dotenv/config";
 
+import { appConnection } from "./connection.js";
+
 function required(name) {
   const value = process.env[name];
   if (!value) {
@@ -20,13 +22,9 @@ function required(name) {
 export const config = {
   port: Number(process.env.PORT || 4000),
 
-  db: {
-    host: process.env.PGHOST || "localhost",
-    port: Number(process.env.PGPORT || 5432),
-    database: process.env.PGDATABASE || "eims",
-    user: process.env.PGUSER || "eims_app",
-    password: process.env.PGPASSWORD || "",
-  },
+  // A connection string when one is set (hosted), discrete PG* vars otherwise
+  // (local). Either way this is the unprivileged role — see connection.js.
+  db: appConnection(),
 
   jwtSecret: required("JWT_SECRET"),
   sessionHours: Number(process.env.SESSION_HOURS || 12),

@@ -31,6 +31,8 @@ import bcrypt from "bcryptjs";
 import pg from "pg";
 import "dotenv/config";
 
+import { adminConnection } from "../src/connection.js";
+
 const password = process.env.DEFAULT_PASSWORD || "drdo@1234";
 
 /**
@@ -148,15 +150,9 @@ const REQUESTS = [
   { from: "divya.rangan@company.com",   type: "new_asset", category: "Peripheral", text: "Cable tester for rack commissioning work.", status: "rejected" },
 ];
 
-const client = new pg.Client({
-  host: process.env.PGHOST || "localhost",
-  port: Number(process.env.PGPORT || 5432),
-  database: process.env.PGDATABASE || "eims",
-  // Seeding writes directly, which RLS would block for a non-admin session —
-  // so it runs as the owner, like migrate does.
-  user: process.env.ADMIN_PGUSER || "postgres",
-  password: process.env.ADMIN_PGPASSWORD || "postgres",
-});
+// Seeding writes directly, which RLS would block for a non-admin session —
+// so it runs as the owner, like migrate does.
+const client = new pg.Client(adminConnection(process.env.PGDATABASE || "eims"));
 
 /** id lookup for the small reference tables. */
 async function lookupId(table, column, value) {

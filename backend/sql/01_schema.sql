@@ -460,9 +460,11 @@ $$;
 
 -- ---------- employees -------------------------------------------------------
 
-drop policy if exists "employees: read scoped"  on public.employees;
-drop policy if exists "employees: admin writes" on public.employees;
-drop policy if exists "employees: update own"   on public.employees;
+drop policy if exists "employees: read scoped"                   on public.employees;
+drop policy if exists "employees: admin writes"                  on public.employees;
+drop policy if exists "employees: update own"                    on public.employees;
+drop policy if exists "employees: coordinator adds to own group" on public.employees;
+drop policy if exists "employees: coordinator updates own group" on public.employees;
 
 -- The core of the requested hierarchy.
 --

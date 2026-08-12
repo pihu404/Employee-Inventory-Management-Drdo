@@ -15,22 +15,30 @@ import { fileURLToPath } from "node:url";
 import pg from "pg";
 import "dotenv/config";
 
+import {
+  adminConnection,
+  adminDatabaseIsProvisioned,
+  appRole,
+  describe,
+} from "../src/connection.js";
+
 const here = path.dirname(fileURLToPath(import.meta.url));
 const sqlDir = path.resolve(here, "../sql");
 
-const adminConfig = {
-  host: process.env.PGHOST || "localhost",
-  port: Number(process.env.PGPORT || 5432),
-  user: process.env.ADMIN_PGUSER || "postgres",
-  password: process.env.ADMIN_PGPASSWORD || "postgres",
-};
-
 const dbName = process.env.PGDATABASE || "eims";
-const appUser = process.env.PGUSER || "eims_app";
-const appPassword = process.env.PGPASSWORD || "";
+const { user: appUser, password: appPassword } = appRole();
 
 async function ensureDatabase() {
-  const client = new pg.Client({ ...adminConfig, database: "postgres" });
+  // A hosted provider (Neon, Render, Supabase) creates the database when the
+  // project is created, and the connection string already names it. Connecting
+  // to a `postgres` maintenance database to issue `create database` is then
+  // both pointless and, on some providers, not permitted at all.
+  if (adminDatabaseIsProvisioned()) {
+    console.log("[migrate] using the database named in ADMIN_DATABASE_URL");
+    return;
+  }
+
+  const client = new pg.Client({ ...adminConnection("postgres") });
   await client.connect();
   try {
     const { rows } = await client.query("select 1 from pg_database where datname = $1", [dbName]);
@@ -47,7 +55,7 @@ async function ensureDatabase() {
 }
 
 async function applySqlFiles() {
-  const client = new pg.Client({ ...adminConfig, database: dbName });
+  const client = new pg.Client({ ...adminConnection(dbName) });
   await client.connect();
 
   try {
@@ -84,12 +92,12 @@ try {
   console.error("\n[migrate] failed:", error.message);
   if (error.code === "ECONNREFUSED") {
     console.error(
-      "  PostgreSQL doesn't appear to be running on " +
-        `${adminConfig.host}:${adminConfig.port}. Start it and try again.`
+      `  Nothing is accepting connections at ${describe(adminConnection(dbName))}. ` +
+        "Start PostgreSQL, or check ADMIN_DATABASE_URL, and try again."
     );
   }
   if (error.code === "28P01") {
-    console.error("  ADMIN_PGUSER / ADMIN_PGPASSWORD in backend/.env were rejected.");
+    console.error("  The admin credentials in backend/.env were rejected.");
   }
   process.exit(1);
 }

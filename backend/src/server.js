@@ -16,6 +16,7 @@ import express from "express";
 import cookieParser from "cookie-parser";
 
 import { config } from "./config.js";
+import { describe } from "./connection.js";
 import { pool } from "./db.js";
 import { authenticate } from "./auth.js";
 import { errorHandler, notFound } from "./http.js";
@@ -77,7 +78,7 @@ const runDirectly =
 if (runDirectly) {
   app.listen(config.port, () => {
     console.log(`[api] listening on http://localhost:${config.port}`);
-    console.log(`[api] database ${config.db.user}@${config.db.host}:${config.db.port}/${config.db.database}`);
+    console.log(`[api] database ${describe(config.db)}`);
     if (fs.existsSync(clientDir)) console.log("[api] serving frontend from frontend/dist");
   });
 }
